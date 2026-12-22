@@ -146,19 +146,18 @@ def build_model(name):
     base_model.trainable = False
 
     model = tf.keras.Sequential([
-        #Remove model.build((None,224,224,3))
         tf.keras.Input(shape=(224, 224, 3)),
 
         data_augmentation,
 
         *get_preprocess_layers(name), #Replaces Lambda
 
-        base_model,
+        base_model, # Couches de convolution et de pooling
 
-        #Flatten spatial dimensions - Average pooling - Vecteur de 1280 valeurs
+        #Flatten spatial dimensions - Average pooling - Vecteur de (ex.) 1280 valeurs (grille de détections) - Flatten
         layers.GlobalAveragePooling2D(),
 
-        layers.Dense(256, activation="relu"), # Neurones présents dans une couche (combinaisons de caractéristiques complexes) - f(x) = max(0, x)
+        layers.Dense(256, activation="relu"), # Neurones présents dans une couche (combinaisons de caractéristiques complexes) - f(x) = max(0, x) ignoring irrelevant features (0)
 
         #To avoid overfitting (reduce)
         layers.Dropout(0.4),
