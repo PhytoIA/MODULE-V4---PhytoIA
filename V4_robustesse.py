@@ -10,6 +10,14 @@ from sklearn.calibration import calibration_curve
 import json
 from imagecorruptions import corrupt, get_corruption_names
 
+import skimage.filters # Remplacement de multichannel par channel_axis (version updatée)
+_orig_gaussian = skimage.filters.gaussian
+def _patched_gaussian(image, *args, **kwargs):
+    if kwargs.pop("multichannel", False):
+        kwargs.setdefault("channel_axis", -1)
+    return _orig_gaussian(image, *args, **kwargs)
+skimage.filters.gaussian = _patched_gaussian
+
 from tensorflow.keras.applications import (
     EfficientNetB0,
     MobileNetV2,
