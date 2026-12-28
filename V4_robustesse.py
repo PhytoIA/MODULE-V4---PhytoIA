@@ -2,6 +2,7 @@ import os
 import pdb
 import argparse
 import numpy as np
+np.float_ = np.float64
 import tensorflow as tf
 from scipy.optimize import minimize
 import tensorflow_probability as tfp
@@ -9,14 +10,14 @@ import matplotlib.pyplot as plt
 from sklearn.calibration import calibration_curve
 import json
 from imagecorruptions import corrupt, get_corruption_names
+import imagecorruptions.corruptions as _ic_corr
 
-import skimage.filters # Remplacement de multichannel par channel_axis (version updatée)
-_orig_gaussian = skimage.filters.gaussian
+_orig_gaussian = _ic_corr.gaussian
 def _patched_gaussian(image, *args, **kwargs):
     if kwargs.pop("multichannel", False):
         kwargs.setdefault("channel_axis", -1)
     return _orig_gaussian(image, *args, **kwargs)
-skimage.filters.gaussian = _patched_gaussian
+_ic_corr.gaussian = _patched_gaussian
 
 from tensorflow.keras.applications import (
     EfficientNetB0,
@@ -27,9 +28,7 @@ from tensorflow.keras.applications import (
 
 MODELS = {
     "efficientnetB0" : EfficientNetB0,
-    "mobilenetv2" : MobileNetV2,
     "resnet50v2" : ResNet50V2,
-    "densenet121" : DenseNet121,
 }
 
 raw_test_set = tf.keras.utils.image_dataset_from_directory(
@@ -55,6 +54,15 @@ test_set = raw_test_set.cache().prefetch(buffer_size=tf.data.AUTOTUNE) # Figer l
 X_test = np.concatenate([x.numpy() for x,_ in test_set], axis=0).astype(np.uint8) # Ressortir l'image (x) de (img, labels): (x,y)
 true_categories = tf.concat([y for x,y in test_set], axis=0) # Matrice empilée haut-bas (colonnes, vecteurs one-hot) (ex: [0,0,1,0], [1,0,0,0])
 Y_true = tf.cast(tf.argmax(true_categories, axis=1), dtype=tf.int32).numpy() # Returns the index with the largest value across axes of a tensor (gauche-droite vecteurs) 1D - Data type needed: int32 / Ex: [2, 0, 3, 35] (position = index)
+
+# Sous-échantillonage fixe (accélérer la procédure et passer à 1000 images environ)
+np.random.seed(42) 
+N_SAMPLES = 1200 #Images aléatoires à prendre (stratifié)
+indices = np.random.choice(len(X_test), size=min(N_SAMPLES, len(X_test)), replace = False)
+
+X_test = X_test[indices]
+Y_true = Y_true[indices]
+print(f"Sous-ensemble prêt: {len(X_test)} images")
 
 # Température optimale par modèle
 with open("trained_model_temperatureT.json", "r") as f:
